@@ -181,6 +181,8 @@ describe('staff list pagination', () => {
 		[{ beforeAt: 'yesterday', beforeId: ticketId }],
 		[{ beforeAt: '2026-11-01T10:00:00Z")', beforeId: ticketId }],
 		[{ beforeAt: '2026-11-01T10:00:00Z', beforeId: 'not-a-uuid' }],
+		[{ beforeAt: '2026-99-99T25:61:61Z', beforeId: ticketId }],
+		[{ beforeAt: '2026-02-30T10:00:00Z', beforeId: ticketId }],
 	])('rejects a malformed cursor %o before querying', async (cursor) => {
 		const outbound = outboundWith(() => []);
 		vi.stubGlobal('fetch', outbound);

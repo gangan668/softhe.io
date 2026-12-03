@@ -10,12 +10,22 @@ const QUEUE_PAGE_SIZE = 25;
 const MESSAGE_PAGE_SIZE = 100;
 const LIST_PAGE_SIZE = 50;
 
+// The pattern checks shape only; this also rejects impossible dates such as
+// 2026-02-30 or 25:61, which PostgREST would otherwise turn into a 500.
+const isRealTimestamp = (value) => {
+	if (!ISO_TIMESTAMP.test(value)) return false;
+	const [year, month, day, hour, minute, second] = value.match(/\d+/g).slice(0, 6).map(Number);
+	const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+	return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+		&& date.getUTCHours() === hour && date.getUTCMinutes() === minute && date.getUTCSeconds() === second;
+};
+
 // Keyset cursor: the sort timestamp and id of the last row already shown. Unlike an
 // offset, it does not skip or repeat rows when rows change between page reads.
 const readCursor = (query) => {
 	const at = query?.beforeAt; const id = query?.beforeId;
 	if (at === undefined && id === undefined) return { cursor: null };
-	if (!ISO_TIMESTAMP.test(String(at)) || !UUID.test(String(id))) return { invalid: true };
+	if (!isRealTimestamp(String(at)) || !UUID.test(String(id))) return { invalid: true };
 	return { cursor: { at: String(at), id: String(id).toLowerCase() } };
 };
 const beforeFilter = (column, cursor) => (cursor

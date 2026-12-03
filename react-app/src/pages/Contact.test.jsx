@@ -601,6 +601,13 @@ describe("Contact product pre-fill", () => {
 		expect(screen.getByLabelText(/^Message/i)).toHaveValue("Question about the BIOS Optimization Service: ");
 	});
 
+	it("names the product in the email link", () => {
+		renderAt("/contact?product=windows-10");
+		const links = screen.getAllByRole("link").filter((link) => link.getAttribute("href")?.startsWith("mailto:"));
+		expect(links.length).toBeGreaterThan(0);
+		for (const link of links) expect(link.getAttribute("href")).toMatch(/\?subject=Question%20about%20the%20Custom%20Windows%2010%20ISO$/);
+	});
+
 	it("ignores an unknown product id", () => {
 		renderAt("/contact?product=%3Cscript%3E");
 		expect(screen.getByLabelText(/^Subject/i)).toHaveValue("");

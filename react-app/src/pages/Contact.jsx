@@ -14,9 +14,14 @@ import "./Contact.css";
 
 function Contact() {
 	const [searchParams] = useSearchParams();
-	// Store links pass ?product=<id> so the question arrives with the product named.
+	// Store links pass ?product=<id> so the question arrives with the product named,
+	// both in the form and in the plain email link used when the form is unavailable.
+	const selectedProduct = PRODUCT_BY_ID.get(searchParams.get("product") || "");
+	const supportMailto = selectedProduct
+		? `mailto:${siteConfig.supportEmail}?subject=${encodeURIComponent(`Question about the ${selectedProduct.name}`)}`
+		: `mailto:${siteConfig.supportEmail}`;
 	const [formData, setFormData] = useState(() => {
-		const product = PRODUCT_BY_ID.get(searchParams.get("product") || "");
+		const product = selectedProduct;
 		return {
 			name: "",
 			email: "",
@@ -225,7 +230,7 @@ function Contact() {
 												inquiries
 											</p>
 											<a
-											href={`mailto:${siteConfig.supportEmail}`}
+											href={supportMailto}
 												className="contact-link"
 											>
 											{siteConfig.supportEmail}
@@ -567,7 +572,7 @@ function Contact() {
 									) : (
 										<div className="contact-offline-action">
 											<p>The online form is unavailable until its delivery and privacy checks pass.</p>
-											<a className="btn btn-primary" href={`mailto:${siteConfig.supportEmail}`}>
+											<a className="btn btn-primary" href={supportMailto}>
 												<i className="fas fa-envelope" aria-hidden="true"></i>
 												Email support
 											</a>
