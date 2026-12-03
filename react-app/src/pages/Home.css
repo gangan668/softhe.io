@@ -88,6 +88,21 @@
 	margin-bottom: 1.4rem;
 }
 
+.hero-availability {
+	display: flex;
+	align-items: baseline;
+	gap: 0.5rem;
+	max-width: 590px;
+	margin: -0.6rem 0 1.4rem;
+	color: var(--text-secondary);
+	font-size: var(--font-md);
+	line-height: 1.5;
+}
+
+.hero-availability i {
+	color: var(--primary-color);
+}
+
 .hero-proof {
 	display: flex;
 	flex-wrap: wrap;
@@ -313,6 +328,13 @@
 .result-details i {
 	margin: 0 0.4rem;
 	font-size: var(--font-xs);
+}
+
+.panel-caveat {
+	margin: -0.5rem 0 1rem;
+	color: var(--text-secondary);
+	font-size: var(--font-md);
+	line-height: 1.45;
 }
 
 .result-note {

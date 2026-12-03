@@ -10,7 +10,7 @@ test.describe('fail-closed launch state', () => {
 		await expect(page.getByRole('status').filter({ hasText: 'Online ordering is unavailable' })).toBeVisible();
 		await expect(page.getByRole('button', { name: /add to cart/i })).toHaveCount(0);
 		await expect(page.getByRole('button', { name: /buy now/i })).toHaveCount(0);
-		await expect(page.getByText('Ordering temporarily unavailable')).toHaveCount(3);
+		await expect(page.getByRole('link', { name: 'Ask about this option' })).toHaveCount(3);
 		await expect(page.getByRole('link', { name: 'Ask about an order' })).toHaveAttribute('href', '/contact');
 	});
 

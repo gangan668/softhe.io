@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import useRateLimit from "../hooks/useRateLimit";
 import Captcha from '../components/Captcha';
 import useCaptcha from '../components/useCaptcha';
 import { siteConfig } from '../config/site';
+import { PRODUCT_BY_ID } from '../data/products';
 import { trackFormSubmission } from '../utils/analytics';
 import { CAPTCHA_REQUIRED_MESSAGE } from '../utils/captcha';
 import { submitContactForm } from '../utils/contact';
@@ -11,12 +13,22 @@ import { getUserErrorMessage } from '../utils/userErrors';
 import "./Contact.css";
 
 function Contact() {
-	const [formData, setFormData] = useState({
-		name: "",
-		email: "",
-		subject: "",
-		hardware: "",
-		message: "",
+	const [searchParams] = useSearchParams();
+	// Store links pass ?product=<id> so the question arrives with the product named,
+	// both in the form and in the plain email link used when the form is unavailable.
+	const selectedProduct = PRODUCT_BY_ID.get(searchParams.get("product") || "");
+	const supportMailto = selectedProduct
+		? `mailto:${siteConfig.supportEmail}?subject=${encodeURIComponent(`Question about the ${selectedProduct.name}`)}`
+		: `mailto:${siteConfig.supportEmail}`;
+	const [formData, setFormData] = useState(() => {
+		const product = selectedProduct;
+		return {
+			name: "",
+			email: "",
+			subject: product ? "sales" : "",
+			hardware: "",
+			message: product ? `Question about the ${product.name}: ` : "",
+		};
 	});
 
 	const [isSubmitting, setIsSubmitting] = useState(false);
@@ -218,7 +230,7 @@ function Contact() {
 												inquiries
 											</p>
 											<a
-											href={`mailto:${siteConfig.supportEmail}`}
+											href={supportMailto}
 												className="contact-link"
 											>
 											{siteConfig.supportEmail}
@@ -560,7 +572,7 @@ function Contact() {
 									) : (
 										<div className="contact-offline-action">
 											<p>The online form is unavailable until its delivery and privacy checks pass.</p>
-											<a className="btn btn-primary" href={`mailto:${siteConfig.supportEmail}`}>
+											<a className="btn btn-primary" href={supportMailto}>
 												<i className="fas fa-envelope" aria-hidden="true"></i>
 												Email support
 											</a>

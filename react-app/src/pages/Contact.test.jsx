@@ -587,3 +587,30 @@ describe("Contact Component", () => {
 		});
 	});
 });
+
+describe("Contact product pre-fill", () => {
+	const renderAt = (url) => render(
+		<MemoryRouter initialEntries={[url]}>
+			<Contact />
+		</MemoryRouter>
+	);
+
+	it("names the product a Store link asked about", () => {
+		renderAt("/contact?product=bios-optimization");
+		expect(screen.getByLabelText(/^Subject/i)).toHaveValue("sales");
+		expect(screen.getByLabelText(/^Message/i)).toHaveValue("Question about the BIOS Optimization Service: ");
+	});
+
+	it("names the product in the email link", () => {
+		renderAt("/contact?product=windows-10");
+		const links = screen.getAllByRole("link").filter((link) => link.getAttribute("href")?.startsWith("mailto:"));
+		expect(links.length).toBeGreaterThan(0);
+		for (const link of links) expect(link.getAttribute("href")).toMatch(/\?subject=Question%20about%20the%20Custom%20Windows%2010%20ISO$/);
+	});
+
+	it("ignores an unknown product id", () => {
+		renderAt("/contact?product=%3Cscript%3E");
+		expect(screen.getByLabelText(/^Subject/i)).toHaveValue("");
+		expect(screen.getByLabelText(/^Message/i)).toHaveValue("");
+	});
+});

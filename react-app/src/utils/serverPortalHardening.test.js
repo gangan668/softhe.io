@@ -122,3 +122,73 @@ describe('staff reply notification', () => {
 		consoleError.mockRestore();
 	});
 });
+
+describe('staff list pagination', () => {
+	const staffGet = (query) => ({ method: 'GET', query, headers: { authorization: `Bearer ${jwt({ sub: actor, aal: 'aal2', session_id: actor })}` } });
+	const message = (index) => ({
+		id: `${String(index).padStart(8, '0')}-0000-4000-8000-000000000000`, author_id: owner, body: `Message ${index}`,
+		created_at: `2026-11-01T10:00:${String(index % 60).padStart(2, '0')}.000000+00:00`,
+	});
+	const outboundWith = (rowsFor) => vi.fn(async (url) => {
+		if (url === 'https://redis.example') return json({ result: 1 });
+		if (url.endsWith('/auth/v1/user')) return json({ id: actor, email: 'staff@example.invalid', email_confirmed_at: '2026-01-01' });
+		if (url.includes('select=account_status')) return json([{ account_status: 'active' }]);
+		if (url.endsWith('/rpc/verify_staff_access')) return json([{ role: 'admin' }]);
+		if (url.endsWith('/staff_audit_events')) return json(null);
+		if (url.includes(`/tickets?id=eq.${ticketId}`)) return json([{ id: ticketId, user_id: owner, subject: 'Help', status: 'open' }]);
+		return json(rowsFor(url));
+	});
+	beforeEach(() => vi.stubEnv('STAFF_PORTAL_ENABLED', 'true'));
+
+	it('returns the newest messages of a long thread in reading order with a cursor to earlier ones', async () => {
+		// The database answers newest first; 101 rows means more exist beyond this page.
+		const newestFirst = Array.from({ length: 101 }, (_, index) => message(201 - index));
+		const outbound = outboundWith(() => newestFirst);
+		vi.stubGlobal('fetch', outbound);
+		const response = createResponse();
+		await staffApi(staffGet({ action: 'ticket', id: ticketId }), response);
+		expect(response.statusCode).toBe(200);
+		const query = outbound.mock.calls.map(([url]) => String(url)).find((url) => url.includes('/ticket_messages?'));
+		expect(query).toContain('order=created_at.desc,id.desc&limit=101');
+		expect(response.payload.messages).toHaveLength(100);
+		expect(response.payload.messages.at(-1).body).toBe('Message 201');
+		expect(response.payload.messages[0].body).toBe('Message 102');
+		expect(response.payload.nextCursor).toEqual({ beforeAt: message(102).created_at, beforeId: message(102).id });
+	});
+
+	it('filters an earlier page by timestamp with the id as tie-breaker', async () => {
+		const outbound = outboundWith(() => [message(1)]);
+		vi.stubGlobal('fetch', outbound);
+		const response = createResponse();
+		const cursor = message(2);
+		await staffApi(staffGet({ action: 'ticket', id: ticketId, beforeAt: cursor.created_at, beforeId: cursor.id }), response);
+		const query = outbound.mock.calls.map(([url]) => String(url)).find((url) => url.includes('/ticket_messages?'));
+		expect(decodeURIComponent(query)).toContain(`or=(created_at.lt."${cursor.created_at}",and(created_at.eq."${cursor.created_at}",id.lt.${cursor.id}))`);
+		expect(response.payload).toMatchObject({ messages: [{ body: 'Message 1' }], nextCursor: null });
+	});
+
+	it('pages orders and customers instead of silently stopping at 50', async () => {
+		const orders = Array.from({ length: 51 }, (_, index) => ({ ...message(index + 1), customer_email: 'buyer@example.invalid' }));
+		vi.stubGlobal('fetch', outboundWith((url) => (url.includes('/orders?') ? orders : [])));
+		const response = createResponse();
+		await staffApi(staffGet({ action: 'orders' }), response);
+		expect(response.payload.orders).toHaveLength(50);
+		expect(response.payload.nextCursor).toEqual({ beforeAt: orders[49].created_at, beforeId: orders[49].id });
+	});
+
+	it.each([
+		[{ beforeAt: '2026-11-01T10:00:00Z' }],
+		[{ beforeAt: 'yesterday', beforeId: ticketId }],
+		[{ beforeAt: '2026-11-01T10:00:00Z")', beforeId: ticketId }],
+		[{ beforeAt: '2026-11-01T10:00:00Z', beforeId: 'not-a-uuid' }],
+		[{ beforeAt: '2026-99-99T25:61:61Z', beforeId: ticketId }],
+		[{ beforeAt: '2026-02-30T10:00:00Z', beforeId: ticketId }],
+	])('rejects a malformed cursor %o before querying', async (cursor) => {
+		const outbound = outboundWith(() => []);
+		vi.stubGlobal('fetch', outbound);
+		const response = createResponse();
+		await staffApi(staffGet({ action: 'queue', ...cursor }), response);
+		expect(response.statusCode).toBe(400);
+		expect(outbound.mock.calls.some(([url]) => String(url).includes('/tickets?'))).toBe(false);
+	});
+});

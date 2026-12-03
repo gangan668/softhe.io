@@ -24,14 +24,14 @@ test.describe('public website smoke tests', () => {
 			await page.goto(route);
 			await expect(page.locator('meta[name="softhe-app"][content="softhe.io"]')).toHaveCount(1);
 			await expect(page.locator('h1').first()).toBeVisible();
-			await expect(page.locator('nav')).toBeVisible();
+			await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toBeVisible();
 		});
 	}
 
 	test('store recommendation and cart path work', async ({ page }) => {
 		await page.goto('/store');
 		await page.getByRole('button', { name: /requires windows 11/i }).click();
-		await expect(page.getByText('Custom Windows 11 ISO').first()).toBeVisible();
+		await expect(page.locator('.finder-result')).toContainText('Custom Windows 11 ISO');
 		await page.getByRole('button', { name: /add to cart/i }).first().click();
 		await expect(page.getByRole('button', { name: /added to cart/i })).toBeVisible();
 	});

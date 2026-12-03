@@ -19,7 +19,8 @@ function Store() {
 	const checkoutSessionId = searchParams.get('session_id');
 	const [addedToCart, setAddedToCart] = useState(null);
 	const addedTimerRef = useRef(null);
-	const [quizChoice, setQuizChoice] = useState('windows-11');
+	// No preselection: a recommendation appears only after the visitor picks a statement.
+	const [quizChoice, setQuizChoice] = useState(null);
 	const [checkoutStatus, setCheckoutStatus] = useState(null);
 	const checkoutDisplayStatus = checkoutStatus ?? (
 		checkoutQuery === 'success'
@@ -134,7 +135,7 @@ function Store() {
 		});
 	};
 
-	const recommendedProduct = products.find((product) => product.id === quizChoice) || products[0];
+	const recommendedProduct = products.find((product) => product.id === quizChoice) || null;
 
 	return (
 		<>
@@ -188,7 +189,7 @@ function Store() {
 								<h1>Choose Windows, BIOS tuning, or both.</h1>
 								<p>
 									Choose a Windows build for operating-system changes or BIOS tuning for firmware
-								and memory settings. {commerceEnabled ? 'The server checks the order before Stripe opens.' : 'Online ordering is currently unavailable.'}
+								and memory settings.{commerceEnabled ? ' The server checks the order before Stripe opens.' : ''}
 								</p>
 							</div>
 							<div className="store-trust">
@@ -210,6 +211,17 @@ function Store() {
 						<p className="visually-hidden" role="status">
 							{addedToCart ? `${products.find((product) => product.id === addedToCart)?.name} added to cart.` : ''}
 						</p>
+
+						{/* On phones the full cards stack, so this list lets visitors jump straight to one. */}
+						<nav className="product-jump" aria-label="Products on this page">
+							{products.map((product) => (
+								<a key={product.id} href={`#${product.id}`}>
+									<span className="product-jump-name">{product.name}</span>
+									<span className="product-jump-price">€{product.price}</span>
+									<span className="product-jump-fit">{product.badge}</span>
+								</a>
+							))}
+						</nav>
 
 						<div className="products-grid">
 							{products.map((product) => (
@@ -265,7 +277,13 @@ function Store() {
 											</button>
 												</>
 											) : (
-												<span className="product-unavailable" role="status"><i className="fas fa-lock" aria-hidden="true"></i>Ordering temporarily unavailable</span>
+												<Link
+													to={`/contact?product=${encodeURIComponent(product.id)}`}
+													className="btn btn-secondary product-ask"
+												>
+													<i className="fas fa-envelope" aria-hidden="true"></i>
+													Ask about this option
+												</Link>
 											)}
 										</div>
 									</div>
@@ -305,10 +323,17 @@ function Store() {
 									I need my BIOS and memory settings checked
 								</button>
 							</div>
-							<div className="finder-result">
-								<span>Recommended</span>
-								<strong>{recommendedProduct.name}</strong>
-								<p>{recommendedProduct.bestFor}</p>
+							<div className="finder-result" aria-live="polite">
+								{recommendedProduct ? (
+									<>
+										<span>Recommended</span>
+										<strong>{recommendedProduct.name}</strong>
+										<p>{recommendedProduct.bestFor}</p>
+										<a href={`#${recommendedProduct.id}`} className="finder-link">See details and price</a>
+									</>
+								) : (
+									<p>Pick the statement that fits your PC to see which option we suggest.</p>
+								)}
 							</div>
 						</div>
 
@@ -316,8 +341,8 @@ function Store() {
 							<div className="assurance-item">
 								<i className="fas fa-lock" aria-hidden="true"></i>
 								<div>
-									<strong>Server-validated checkout</strong>
-									<span>{commerceEnabled ? 'Product prices and quantities are verified before Stripe opens.' : 'Checkout activates only after server and legal readiness checks pass.'}</span>
+									<strong>{commerceEnabled ? 'Server-validated checkout' : 'Ordering is paused'}</strong>
+									<span>{commerceEnabled ? 'Product prices and quantities are verified before Stripe opens.' : 'You can compare options and prices now, and ask us about any of them.'}</span>
 								</div>
 							</div>
 							<div className="assurance-item">
