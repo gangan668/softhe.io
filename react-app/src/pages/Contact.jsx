@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import useRateLimit from "../hooks/useRateLimit";
 import Captcha from '../components/Captcha';
 import useCaptcha from '../components/useCaptcha';
 import { siteConfig } from '../config/site';
+import { PRODUCT_BY_ID } from '../data/products';
 import { trackFormSubmission } from '../utils/analytics';
 import { CAPTCHA_REQUIRED_MESSAGE } from '../utils/captcha';
 import { submitContactForm } from '../utils/contact';
@@ -11,12 +13,17 @@ import { getUserErrorMessage } from '../utils/userErrors';
 import "./Contact.css";
 
 function Contact() {
-	const [formData, setFormData] = useState({
-		name: "",
-		email: "",
-		subject: "",
-		hardware: "",
-		message: "",
+	const [searchParams] = useSearchParams();
+	// Store links pass ?product=<id> so the question arrives with the product named.
+	const [formData, setFormData] = useState(() => {
+		const product = PRODUCT_BY_ID.get(searchParams.get("product") || "");
+		return {
+			name: "",
+			email: "",
+			subject: product ? "sales" : "",
+			hardware: "",
+			message: product ? `Question about the ${product.name}: ` : "",
+		};
 	});
 
 	const [isSubmitting, setIsSubmitting] = useState(false);

@@ -5,7 +5,29 @@ const { sendTicketEmail, ticketEmailConfigured } = require('./ticket-email');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const STATUSES = new Set(['open', 'in_progress', 'waiting_for_customer', 'closed']);
-const safePage = (value) => Math.min(100, Math.max(1, Number.parseInt(value, 10) || 1));
+const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
+const QUEUE_PAGE_SIZE = 25;
+const MESSAGE_PAGE_SIZE = 100;
+const LIST_PAGE_SIZE = 50;
+
+// Keyset cursor: the sort timestamp and id of the last row already shown. Unlike an
+// offset, it does not skip or repeat rows when rows change between page reads.
+const readCursor = (query) => {
+	const at = query?.beforeAt; const id = query?.beforeId;
+	if (at === undefined && id === undefined) return { cursor: null };
+	if (!ISO_TIMESTAMP.test(String(at)) || !UUID.test(String(id))) return { invalid: true };
+	return { cursor: { at: String(at), id: String(id).toLowerCase() } };
+};
+const beforeFilter = (column, cursor) => (cursor
+	? `&or=${encodeURIComponent(`(${column}.lt."${cursor.at}",and(${column}.eq."${cursor.at}",id.lt.${cursor.id}))`)}`
+	: '');
+// Reads one page newest first, ordered by (column, id) so equal timestamps keep a stable order.
+const keysetPage = async (table, filter, select, column, cursor, size) => {
+	const rows = (await adminRequest(`${table}?${filter}select=${select}${beforeFilter(column, cursor)}&order=${column}.desc,id.desc&limit=${size + 1}`)) || [];
+	const page = rows.slice(0, size);
+	const last = page[page.length - 1];
+	return { rows: page, nextCursor: rows.length > size && last ? { beforeAt: last[column], beforeId: last.id } : null };
+};
 const audit = (actor, eventType, resourceType, resourceId, metadata = {}) => adminRequest('staff_audit_events', {
 	method: 'POST', body: { actor_id: actor.id, event_type: eventType, resource_type: resourceType, resource_id: resourceId || null, metadata },
 });
@@ -42,32 +64,35 @@ async function staffApi(req, res) {
 			const sessions = await adminRequest('rpc/staff_session_summary', { method: 'POST', body: { target_user: actor.id } });
 			return res.status(200).json({ authorized: true, role: actor.staffRole, expiresAt: actor.staffExpiresAt, mfa: 'aal2', sessions: sessions || [] });
 		}
-		if (req.method === 'GET' && action === 'queue') {
-			const page = safePage(req.query?.page); const from = (page - 1) * 25;
-			const tickets = await adminRequest(`tickets?select=id,user_id,subject,category,status,created_at,updated_at&order=updated_at.desc&offset=${from}&limit=25`);
-			const ids = [...new Set((tickets || []).map((t) => t.user_id))].filter((id) => UUID.test(id));
-			const profiles = ids.length ? await adminRequest(`profiles?id=in.(${ids.join(',')})&select=id,email,full_name`) : [];
-			const owners = Object.fromEntries((profiles || []).map((p) => [p.id, { email: p.email, fullName: p.full_name }]));
-			await audit(actor, 'staff.ticket_queue_read', 'ticket', null, { page, returned: tickets?.length || 0 });
-			return res.status(200).json({ page, tickets: (tickets || []).map((t) => ({ ...t, owner: owners[t.user_id] || null })) });
-		}
-		if (req.method === 'GET' && action === 'ticket') {
-			const id = String(req.query?.id || ''); if (!UUID.test(id)) return res.status(404).json({ error: 'Not found' });
-			const ticket = (await adminRequest(`tickets?id=eq.${id}&select=id,user_id,subject,category,status,created_at,updated_at`))?.[0];
-			if (!ticket) return res.status(404).json({ error: 'Not found' });
-			const messages = await adminRequest(`ticket_messages?ticket_id=eq.${id}&select=id,author_id,body,created_at&order=created_at.asc&limit=200`);
-			await audit(actor, 'staff.ticket_read', 'ticket', id);
-			return res.status(200).json({ ticket, messages: messages || [] });
-		}
-		if (req.method === 'GET' && action === 'orders') {
-			const orders = await adminRequest('orders?select=id,customer_email,status,amount_total,currency,created_at&order=created_at.desc&limit=50');
-			await audit(actor, 'staff.orders_read', 'order', null, { returned: orders?.length || 0 });
-			return res.status(200).json({ orders: orders || [] });
-		}
-		if (req.method === 'GET' && action === 'customers') {
-			const customers = await adminRequest('profiles?select=id,email,full_name,account_status,created_at&order=created_at.desc&limit=50');
-			await audit(actor, 'staff.customers_read', 'profile', null, { returned: customers?.length || 0 });
-			return res.status(200).json({ customers: customers || [] });
+		if (req.method === 'GET' && ['queue', 'ticket', 'orders', 'customers'].includes(action)) {
+			const { cursor, invalid } = readCursor(req.query);
+			if (invalid) return res.status(400).json({ error: 'Invalid request' });
+			if (action === 'queue') {
+				const { rows: tickets, nextCursor } = await keysetPage('tickets', '', 'id,user_id,subject,category,status,created_at,updated_at', 'updated_at', cursor, QUEUE_PAGE_SIZE);
+				const ids = [...new Set(tickets.map((t) => t.user_id))].filter((id) => UUID.test(id));
+				const profiles = ids.length ? await adminRequest(`profiles?id=in.(${ids.join(',')})&select=id,email,full_name`) : [];
+				const owners = Object.fromEntries((profiles || []).map((p) => [p.id, { email: p.email, fullName: p.full_name }]));
+				await audit(actor, 'staff.ticket_queue_read', 'ticket', null, { returned: tickets.length, continued: Boolean(cursor) });
+				return res.status(200).json({ tickets: tickets.map((t) => ({ ...t, owner: owners[t.user_id] || null })), nextCursor });
+			}
+			if (action === 'ticket') {
+				const id = String(req.query?.id || ''); if (!UUID.test(id)) return res.status(404).json({ error: 'Not found' });
+				const ticket = (await adminRequest(`tickets?id=eq.${id}&select=id,user_id,subject,category,status,created_at,updated_at`))?.[0];
+				if (!ticket) return res.status(404).json({ error: 'Not found' });
+				// Read the newest page first so a long thread never hides the latest customer
+				// reply. The page is returned oldest to newest, with a cursor to earlier messages.
+				const { rows, nextCursor } = await keysetPage('ticket_messages', `ticket_id=eq.${id}&`, 'id,author_id,body,created_at', 'created_at', cursor, MESSAGE_PAGE_SIZE);
+				await audit(actor, 'staff.ticket_read', 'ticket', id, cursor ? { continued: true } : {});
+				return res.status(200).json({ ticket, messages: rows.reverse(), nextCursor });
+			}
+			if (action === 'orders') {
+				const { rows: orders, nextCursor } = await keysetPage('orders', '', 'id,customer_email,status,amount_total,currency,created_at', 'created_at', cursor, LIST_PAGE_SIZE);
+				await audit(actor, 'staff.orders_read', 'order', null, { returned: orders.length, continued: Boolean(cursor) });
+				return res.status(200).json({ orders, nextCursor });
+			}
+			const { rows: customers, nextCursor } = await keysetPage('profiles', '', 'id,email,full_name,account_status,created_at', 'created_at', cursor, LIST_PAGE_SIZE);
+			await audit(actor, 'staff.customers_read', 'profile', null, { returned: customers.length, continued: Boolean(cursor) });
+			return res.status(200).json({ customers, nextCursor });
 		}
 		if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 		jsonOnly(req); enforceSameOrigin(req);

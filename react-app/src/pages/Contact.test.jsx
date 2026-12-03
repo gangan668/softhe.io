@@ -587,3 +587,23 @@ describe("Contact Component", () => {
 		});
 	});
 });
+
+describe("Contact product pre-fill", () => {
+	const renderAt = (url) => render(
+		<MemoryRouter initialEntries={[url]}>
+			<Contact />
+		</MemoryRouter>
+	);
+
+	it("names the product a Store link asked about", () => {
+		renderAt("/contact?product=bios-optimization");
+		expect(screen.getByLabelText(/^Subject/i)).toHaveValue("sales");
+		expect(screen.getByLabelText(/^Message/i)).toHaveValue("Question about the BIOS Optimization Service: ");
+	});
+
+	it("ignores an unknown product id", () => {
+		renderAt("/contact?product=%3Cscript%3E");
+		expect(screen.getByLabelText(/^Subject/i)).toHaveValue("");
+		expect(screen.getByLabelText(/^Message/i)).toHaveValue("");
+	});
+});

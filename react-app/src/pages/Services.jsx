@@ -29,58 +29,51 @@ function Services() {
 					<div className="container">
 						<div className="services-intro">
 							<div>
-								<span className="section-kicker">PC optimization services</span>
-								<h1>Choose the work your PC needs.</h1>
+								<span className="section-kicker">How the service works</span>
+								<h1>What happens to your PC.</h1>
 							</div>
 							<p>
-								Each service lists its use case, included work, and price. Check compatibility
-								before ordering if your hardware or software requirements are unusual.
+								Every service follows the same four steps, from your hardware details to support
+								after the work is done. Prices and the full product comparison are in the store.
 							</p>
 						</div>
 
+						<ol className="process-steps">
+							{processSteps.map((step, index) => (
+								<li className="process-step" key={step.title}>
+									<div className="step-number" aria-hidden="true">{index + 1}</div>
+									<h2>{step.title}</h2>
+									<p>{step.text}</p>
+								</li>
+							))}
+						</ol>
+					</div>
+				</section>
+
+				<section className="process" aria-labelledby="services-options-title">
+					<div className="container">
+						<div className="process-header">
+							<span className="section-kicker">Services</span>
+							<h2 id="services-options-title" className="section-title">Where the work is applied</h2>
+						</div>
 						<div className="services-grid">
 							{PRODUCTS.map((service) => (
 								<article className="service-card" key={service.id}>
-									{service.badge && <span className="service-badge">{service.badge}</span>}
 									<div className="service-visual">
 										<i className={service.icon} aria-hidden="true"></i>
 									</div>
 									<div className="service-body">
-										<div className="service-heading">
-											<h2>{service.name}</h2>
-											<strong>€{service.price}</strong>
-										</div>
+										<h3>{service.name}</h3>
 										<p>{service.description}</p>
 										<div className="service-fit">
 											<span>Best for</span>
 											<strong>{service.bestFor}</strong>
 										</div>
-										<ul className="service-features">
-											{service.features.map((feature) => <li key={feature}>{feature}</li>)}
-										</ul>
-										<Link to={`/store#${service.id}`} className="btn btn-primary service-action">
-											View in Store <i className="fas fa-arrow-right" aria-hidden="true"></i>
+										<Link to={`/store#${service.id}`} className="btn btn-secondary service-action">
+											Price and details <i className="fas fa-arrow-right" aria-hidden="true"></i>
 										</Link>
 									</div>
 								</article>
-							))}
-						</div>
-					</div>
-				</section>
-
-				<section className="process">
-					<div className="container">
-						<div className="process-header">
-							<span className="section-kicker">Workflow</span>
-							<h2 className="section-title">How the service works</h2>
-						</div>
-						<div className="process-steps">
-							{processSteps.map((step, index) => (
-								<div className="process-step" key={step.title}>
-									<div className="step-number">{index + 1}</div>
-									<h3>{step.title}</h3>
-									<p>{step.text}</p>
-								</div>
 							))}
 						</div>
 						<div className="services-cta">
@@ -89,8 +82,8 @@ function Services() {
 								<p>Send your CPU, GPU, memory, motherboard, and main games before buying.</p>
 							</div>
 							<div className="services-cta-actions">
-								<Link to="/contact" className="btn btn-secondary">Check compatibility</Link>
-								<Link to="/store" className="btn btn-primary">Compare products</Link>
+								<Link to="/contact" className="btn btn-primary">Check compatibility</Link>
+								<Link to="/store" className="btn btn-secondary">Compare products</Link>
 							</div>
 						</div>
 					</div>

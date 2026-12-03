@@ -22,6 +22,7 @@
 }
 
 .services-grid {
+	margin-top: 2.5rem;
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 1rem;
@@ -41,7 +42,7 @@
 	overflow: hidden;
 	position: relative;
 	display: grid;
-	grid-row: span 6;
+	grid-row: span 5;
 	grid-template-rows: subgrid;
 	row-gap: 0;
 	transition: border-color 0.22s ease;
@@ -49,20 +50,6 @@
 
 .service-card:hover {
 	border-color: var(--accent-line-strong);
-}
-
-.service-badge {
-	position: absolute;
-	top: 1rem;
-	right: 1rem;
-	z-index: 1;
-	padding: 4px 11px;
-	border: 1px solid var(--accent-line);
-	border-radius: 999px;
-	background: rgba(8, 14, 18, 0.55);
-	color: var(--text-accent);
-	font-size: var(--font-sm);
-	font-weight: 600;
 }
 
 .service-visual {
@@ -83,29 +70,13 @@
 
 .service-body {
 	display: grid;
-	grid-row: span 5;
+	grid-row: span 4;
 	grid-template-rows: subgrid;
 	row-gap: 0;
 	padding: 1.25rem;
 }
 
-.service-heading {
-	display: flex;
-	justify-content: space-between;
-	align-items: flex-start;
-	gap: 1rem;
-	margin-bottom: 0.85rem;
-}
-
-.service-heading strong {
-	color: var(--primary-color);
-	font-size: var(--font-2xl);
-	line-height: 1;
-	letter-spacing: -0.02em;
-	font-variant-numeric: tabular-nums;
-}
-
-.service-card h2 {
+.service-card h3 {
 	font-size: var(--font-xl);
 	font-weight: 700;
 	margin-bottom: 0.75rem;
@@ -142,32 +113,6 @@
 	line-height: 1.45;
 }
 
-.service-features {
-	list-style: none;
-	display: grid;
-	gap: 0.45rem;
-	margin-bottom: 1.25rem;
-}
-
-.service-features li {
-	position: relative;
-	padding-left: 1.25rem;
-	color: var(--text-secondary);
-	font-size: var(--font-md);
-}
-
-.service-features li::before {
-	content: "";
-	position: absolute;
-	left: 0;
-	top: 0.48rem;
-	width: 0.44rem;
-	height: 0.44rem;
-	border-radius: 999px;
-	background: var(--primary-color);
-	box-shadow: 0 0 12px rgba(66, 232, 196, 0.5);
-}
-
 .service-action {
 	width: 100%;
 	margin-top: auto;
@@ -187,6 +132,8 @@
 
 /* A connected timeline rather than four more cards: the rail runs through the step markers. */
 .process-steps {
+	list-style: none;
+	padding: 0;
 	display: grid;
 	grid-template-columns: repeat(4, minmax(0, 1fr));
 	gap: 2rem;
@@ -225,10 +172,11 @@
 	font-variant-numeric: tabular-nums;
 	color: var(--primary-color);
 	margin-bottom: 1.25rem;
-	box-shadow: 0 0 0 6px var(--surface-section), 0 0 24px rgba(66, 232, 196, 0.18);
+	/* The ring matches the page background so the rail appears to pass behind the marker. */
+	box-shadow: 0 0 0 6px var(--background-color), 0 0 24px rgba(66, 232, 196, 0.18);
 }
 
-.process-step h3 {
+.process-step h2 {
 	font-size: var(--font-xl);
 	font-weight: 700;
 	margin-bottom: 0.65rem;

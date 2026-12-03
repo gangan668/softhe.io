@@ -50,15 +50,33 @@ function Home() {
 								Softhe.io configures Windows and BIOS settings around your hardware and games.
 								The goal is lower background use, steadier frame times, and a setup you can recover.
 							</p>
-							<div className="hero-buttons">
-								<Link to="/store" className="btn btn-primary">
-									Compare products
-									<i className="fas fa-arrow-right" aria-hidden="true"></i>
-								</Link>
-								<Link to="/performance" className="btn btn-secondary">
-									Check the results
-								</Link>
-							</div>
+							{commerceEnabled ? (
+								<div className="hero-buttons">
+									<Link to="/store" className="btn btn-primary">
+										Compare products
+										<i className="fas fa-arrow-right" aria-hidden="true"></i>
+									</Link>
+									<Link to="/performance" className="btn btn-secondary">
+										Check the results
+									</Link>
+								</div>
+							) : (
+								<>
+									<div className="hero-buttons">
+										<Link to="/contact" className="btn btn-primary">
+											Ask about compatibility
+											<i className="fas fa-arrow-right" aria-hidden="true"></i>
+										</Link>
+										<Link to="/store" className="btn btn-secondary">
+											Compare products
+										</Link>
+									</div>
+									<p className="hero-availability">
+										<i className="fas fa-circle-info" aria-hidden="true"></i>
+										Online ordering is paused. Prices are listed, and we can check your hardware now.
+									</p>
+								</>
+							)}
 							<div className="hero-proof">
 								<span>Custom Windows builds</span>
 								<span>BIOS tuning</span>
@@ -74,6 +92,7 @@ function Home() {
 									</div>
 									<span className="live-pill">{benchmarkMethodology.runCount}-run median</span>
 								</div>
+								<p className="panel-caveat">One PC · {benchmarkMethodology.runCount} runs per setup · several settings changed</p>
 								<div className="result-stage">
 									<div className="result-column result-before">
 										<span className="result-label">Before</span>
@@ -107,7 +126,7 @@ function Home() {
 										<strong>{benchmarkMethodology.runCount} × {benchmarkMethodology.captureSeconds} sec</strong>
 									</div>
 								</div>
-								<p className="result-note">One PC, with a different Windows edition, memory settings, and GPU driver. This cannot isolate the effect of one product. <BenchmarkEvidenceLink /></p>
+								<p className="result-note">The Windows edition, memory settings, and GPU driver all differed, so this cannot isolate the effect of one product. <BenchmarkEvidenceLink /></p>
 								<Link to="/performance" className="text-link panel-link">
 									Read the benchmark details
 									<i className="fas fa-arrow-right" aria-hidden="true"></i>
@@ -148,7 +167,7 @@ function Home() {
 							<div className="trust-preview-item">
 								<i className="fas fa-lock" aria-hidden="true"></i>
 								<h3>{commerceEnabled ? 'Secure Stripe checkout' : 'Online ordering is unavailable'}</h3>
-								<p>{commerceEnabled ? 'The server checks product prices and bundle discounts before Stripe opens.' : 'Checkout will open after payment and legal readiness checks pass. You can compare products now.'}</p>
+								<p>{commerceEnabled ? 'The server checks product prices and bundle discounts before Stripe opens.' : 'Ordering is paused for now. You can compare products and prices, and ask us whether an option fits your PC.'}</p>
 							</div>
 							<div className="trust-preview-item">
 								<i className="fas fa-rotate-left" aria-hidden="true"></i>

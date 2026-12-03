@@ -82,3 +82,34 @@ it('replaces unexpected non-API errors with generic copy', async () => {
 	expect(screen.getByRole('alert')).toHaveTextContent('The staff request could not be completed. Please try again.');
 	expect(screen.queryByText(/staff_secrets/)).not.toBeInTheDocument();
 });
+it('loads earlier messages above the newest page of a long conversation', async () => {
+	const earlierCursor = { beforeAt: '2026-11-01T10:00:00.000000+00:00', beforeId: '44444444-4444-4444-8444-444444444444' };
+	mock.request.mockImplementation(async (session, action, options = {}) => {
+		if (action === 'ticket' && options.query?.beforeId) return { ticket, messages: [{ id: 'old', author_id: 'customer', body: 'First message' }], nextCursor: null };
+		if (action === 'ticket') return { ticket, messages: [{ id: 'new', author_id: 'customer', body: 'Latest reply' }], nextCursor: earlierCursor };
+		return handler(session, action, options);
+	});
+	mount(); await screen.findByText('Support question'); fireEvent.click(screen.getByRole('button', { name: /Support question/ }));
+	await screen.findByText('Latest reply');
+	fireEvent.click(screen.getByRole('button', { name: 'Load earlier messages' }));
+	await screen.findByText('First message');
+	expect(mock.request).toHaveBeenLastCalledWith({ access_token: 'test' }, 'ticket', { query: { id: 'ticket', ...earlierCursor } });
+	const bodies = [...document.querySelectorAll('.message p')].map((node) => node.textContent);
+	expect(bodies).toEqual(['First message', 'Latest reply']);
+	expect(screen.queryByRole('button', { name: 'Load earlier messages' })).not.toBeInTheDocument();
+});
+it('appends older tickets and marks partial counts', async () => {
+	const nextCursor = { beforeAt: '2026-11-01T10:00:00Z', beforeId: '55555555-5555-4555-8555-555555555555' };
+	mock.request.mockImplementation(async (session, action, options = {}) => {
+		if (action === 'queue' && options.query?.beforeId) return { tickets: [{ ...ticket, id: 'older', subject: 'Older ticket' }], nextCursor: null };
+		if (action === 'queue') return { tickets: [ticket], nextCursor };
+		return handler(session, action, options);
+	});
+	mount(); await screen.findByText('Support question');
+	expect(screen.getByText('1+')).toBeInTheDocument();
+	fireEvent.click(screen.getByRole('button', { name: 'Load older tickets' }));
+	await screen.findByText('Older ticket');
+	expect(screen.getByText('Support question')).toBeInTheDocument();
+	expect(screen.getByText('2')).toBeInTheDocument();
+	expect(screen.queryByRole('button', { name: 'Load older tickets' })).not.toBeInTheDocument();
+});

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { CartProvider } from '../context/CartProvider';
@@ -36,20 +36,34 @@ describe('Store', () => {
 
 		expect(screen.getAllByText('Custom Windows 10 ISO').length).toBeGreaterThanOrEqual(1);
 		expect(screen.getAllByText('Custom Windows 11 ISO').length).toBeGreaterThanOrEqual(1);
-		expect(screen.getByText('BIOS Optimization Service')).toBeInTheDocument();
+		expect(screen.getAllByText('BIOS Optimization Service').length).toBeGreaterThanOrEqual(1);
 		expect(screen.getByText('Find the closest match for your PC')).toBeInTheDocument();
 		expect(screen.getByText('Server-validated checkout')).toBeInTheDocument();
 		expect(screen.getByText('Bundle discounts')).toBeInTheDocument();
+	});
+
+	it('lists every product near the top with a link to its card', () => {
+		renderStore();
+		// The list is CSS-hidden at desktop width, so query it directly rather than by accessible name.
+		const jumpList = document.querySelector('nav[aria-label="Products on this page"]');
+		const links = within(jumpList).getAllByRole('link', { hidden: true });
+		expect(links.map((link) => link.getAttribute('href'))).toEqual(['#windows-11', '#windows-10', '#bios-optimization']);
+		expect(within(jumpList).getByText('€50')).toBeInTheDocument();
 	});
 
 	it('updates the product recommendation', async () => {
 		const user = userEvent.setup();
 		renderStore();
 
+		expect(screen.queryByText('Recommended')).not.toBeInTheDocument();
+		expect(screen.queryAllByRole('button', { pressed: true })).toHaveLength(0);
+
 		await user.click(screen.getByRole('button', { name: /requires windows 11/i }));
 
 		expect(screen.getAllByText('Custom Windows 11 ISO').length).toBeGreaterThanOrEqual(1);
 		expect(screen.getAllByText(/Newer PCs that require Windows 11/i).length).toBeGreaterThanOrEqual(1);
+		expect(screen.getByText('Recommended')).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: 'See details and price' })).toHaveAttribute('href', '#windows-11');
 	});
 
 	it('adds a product to the cart', async () => {
